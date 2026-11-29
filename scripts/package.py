@@ -108,6 +108,8 @@ def package(base_ref_dir, airac_path_list):
     print(f"Packaged {output_dir} directory")
     print(f"   into  {str(zip_path) + ".zip"}")
 
+    for airac_dir in output_dir.glob('2???'):
+        print(f"AIRAC {airac_dir.name} : {len(list(airac_dir.rglob('*.json')))} files")
 
 
 def main():

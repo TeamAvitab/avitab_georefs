@@ -63,7 +63,7 @@ def status(charts_dir_path, print_output=True) -> StatusResults:
             last_pdf = pdf
         print_if_output(f"\n{len(no_json_list)} pdfs without georef .json")
     else:
-        print_if_output("All aerodrome pdfs georeferenced")
+        print_if_output(f"All {len(pdfs)} aerodrome pdfs georeferenced")
 
     total_pdfs = len(pdfs)
     total_missing_json = len(no_json_list)
@@ -83,7 +83,7 @@ def main():
     if len(sys.argv) == 2:
         charts_dir_paths = [Path(sys.argv[1])]
     else:
-        charts_dir_paths = list((Path('.') / "charts").glob("EG_AIRAC_2[0-9][01][0-9]"))
+        charts_dir_paths = sorted(list((Path('.') / "charts").glob("EG_AIRAC_2[0-9][01][0-9]")))
     try:
         for charts_dir_path in charts_dir_paths:
             status(charts_dir_path)

@@ -16,7 +16,7 @@ from status import status
 from src.airac import Airac
 from src.utils import airac_to_path, get_team_avitab_zip_paths, download_zip
 
-MIN_COMPLETE_PREV_PDFS = 900
+MIN_COMPLETE_AIRAC_PDFS = 900
 
 
 def is_georef_available(airac1, airac2):
@@ -59,54 +59,46 @@ def build_prev_airac(airac_prev, airac_new, airac_prev_dir):
         raise FileNotFoundError(f"Insufficient georef .json files for {airac_prev_dir}")
 
 
-def prepare_previous_airac(airac_prev, airac_new, airac_prev_dir):
-    if airac_prev_dir.exists():
-        if airac_prev_dir.is_symlink() or not airac_prev_dir.is_dir():
-            raise NotADirectoryError(f"Previous AIRAC path is not a directory: {airac_prev_dir}")
+def prepare_airac(airac_dir, airac_label, build_airac):
+    if airac_dir.exists():
+        if airac_dir.is_symlink() or not airac_dir.is_dir():
+            raise NotADirectoryError(f"{airac_label.capitalize()} AIRAC path is not a directory: {airac_dir}")
 
-        previous_status = status(airac_prev_dir, print_output=False)
+        airac_status = status(airac_dir, print_output=False)
         if (
-            previous_status.total_pdfs > MIN_COMPLETE_PREV_PDFS
-            and previous_status.total_georeferenced == previous_status.total_pdfs
-            and previous_status.total_hash_mismatches == 0
+            airac_status.total_pdfs > MIN_COMPLETE_AIRAC_PDFS
+            and airac_status.total_georeferenced == airac_status.total_pdfs
+            and airac_status.total_hash_mismatches == 0
         ):
             print(
-                f"Using existing previous AIRAC charts in {airac_prev_dir}: "
-                f"{previous_status.total_pdfs} PDFs, all georeferenced."
+                f"Using existing {airac_label} AIRAC charts in {airac_dir}: "
+                f"{airac_status.total_pdfs} PDFs, all georeferenced."
             )
             return True
         else:
             print(
-                f"Existing previous AIRAC charts in {airac_prev_dir} are incomplete: "
-                f"{previous_status.total_pdfs} PDFs, "
-                f"{previous_status.total_georeferenced} georeferenced, "
-                f"{previous_status.total_missing_json} missing georef JSON files, "
-                f"{previous_status.total_hash_mismatches} hash mismatches."
+                f"Existing {airac_label} AIRAC charts in {airac_dir} are incomplete: "
+                f"{airac_status.total_pdfs} PDFs, "
+                f"{airac_status.total_georeferenced} georeferenced, "
+                f"{airac_status.total_missing_json} missing georef JSON files, "
+                f"{airac_status.total_hash_mismatches} hash mismatches."
             )
             response = input(
-                f"Clean out {airac_prev_dir} and rebuild the previous AIRAC charts? [y/N]: "
+                f"Clean out {airac_dir} and rebuild the {airac_label} AIRAC charts? [y/N]: "
             )
             if response.strip().lower() not in ("y", "yes"):
-                print("Update cancelled; previous AIRAC charts were not changed.")
+                print(f"Update cancelled; {airac_label} AIRAC charts were not changed.")
                 return False
 
-            print(f"Removing existing charts from {airac_prev_dir} ...")
-            shutil.rmtree(airac_prev_dir)
-            build_prev_airac(airac_prev, airac_new, airac_prev_dir)
+            print(f"Removing existing charts from {airac_dir} ...")
+            shutil.rmtree(airac_dir)
+            build_airac()
     else:
-        build_prev_airac(airac_prev, airac_new, airac_prev_dir)
+        build_airac()
     return True
 
 
-def start_update(airac_cycle):
-    airac_new = Airac.from_identifier(airac_cycle)
-    airac_prev = airac_new.get_previous()
-    airac_new_dir = airac_to_path(airac_new)
-    airac_prev_dir = airac_to_path(airac_prev)
-
-    if not prepare_previous_airac(airac_prev, airac_new, airac_prev_dir):
-        return
-
+def build_new_airac(airac_prev_dir, airac_new, airac_new_dir):
     print_heading(f"Download new AIRAC {airac_new} charts into {airac_new_dir} ...")
     print(f"Cmdline equivalent : './scripts/download.py {airac_new}'")
     download(str(airac_new))
@@ -132,6 +124,26 @@ def start_update(airac_cycle):
     print_heading("Status:")
     print(f"Cmdline equivalent : './scripts/status.py {airac_new_dir.relative_to(Path.cwd())}'")
     status(airac_new_dir)
+
+
+def start_update(airac_cycle):
+    airac_new = Airac.from_identifier(airac_cycle)
+    airac_prev = airac_new.get_previous()
+    airac_new_dir = airac_to_path(airac_new)
+    airac_prev_dir = airac_to_path(airac_prev)
+
+    if not prepare_airac(
+        airac_prev_dir,
+        "previous",
+        lambda: build_prev_airac(airac_prev, airac_new, airac_prev_dir),
+    ):
+        return
+
+    prepare_airac(
+        airac_new_dir,
+        "new",
+        lambda: build_new_airac(airac_prev_dir, airac_new, airac_new_dir),
+    )
 
 
 def guess_airac_cycle():
